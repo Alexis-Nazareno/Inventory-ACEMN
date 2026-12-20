@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth'
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore'
+import { deleteUser, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithPopup, signInWithPopup, signOut, updateProfile, type User } from 'firebase/auth'
+import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { auth, db, firebaseReady } from '../../config/firebase'
 import { strings } from '../../i18n/strings'
 
@@ -10,12 +10,16 @@ interface AuthContextValue {
   error: string | null
   signIn: () => Promise<void>
   signOutUser: () => Promise<void>
+  reauthenticate: () => Promise<void>
+  deleteAccount: () => Promise<void>
+  updateDisplayName: (name: string) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
+  const [profileRevision, setProfileRevision] = useState(0)
   const [loading, setLoading] = useState(firebaseReady)
   const [error, setError] = useState<string | null>(null)
 
@@ -52,7 +56,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!auth) throw new Error(strings.firebaseNotConfigured)
       await signOut(auth)
     },
-  }), [user, loading, error])
+    reauthenticate: async () => {
+      if (!user) throw new Error(strings.accountDeleteSignInRequired)
+      await reauthenticateWithPopup(user, new GoogleAuthProvider())
+    },
+    deleteAccount: async () => {
+      if (!user || !db) throw new Error(strings.accountDeleteSignInRequired)
+      await deleteDoc(doc(db, 'users', user.uid))
+      await deleteUser(user)
+    },
+    updateDisplayName: async (name) => {
+      const trimmedName = name.trim()
+      if (!trimmedName) throw new Error(strings.profileNameRequired)
+      if (trimmedName.length > 60) throw new Error(strings.profileNameTooLong)
+      if (!user || !db) throw new Error(strings.accountDeleteSignInRequired)
+
+      await updateProfile(user, { displayName: trimmedName })
+      setProfileRevision((revision) => revision + 1)
+      await setDoc(doc(db, 'users', user.uid), {
+        displayName: trimmedName,
+        updatedAt: serverTimestamp(),
+      }, { merge: true })
+    },
+  }), [user, loading, error, profileRevision])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
