@@ -28,11 +28,12 @@ function useWorkspaceDataState(workspaceId: string) {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!db) {
+    if (!db || !workspaceId) {
       setItems([])
       setMovements([])
       setActivity([])
       setBudgets([])
+      setError(null)
       setLoading(false)
       return
     }

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { LogOut, Moon, Sun } from 'lucide-react'
 import { Button, ErrorState } from './components/ui'
-import { AppLoadingSkeleton, DashboardSkeleton, RoutePageSkeleton, SignInPageSkeleton } from './components/page-skeletons'
+import { AppLoadingSkeleton, RoutePageSkeleton, SignInPageSkeleton } from './components/page-skeletons'
 import { firebaseReady } from './config/firebase'
 import { useAuth } from './features/auth/AuthProvider'
 import { SignInPage } from './features/auth/SignInPage'
@@ -17,6 +17,7 @@ const BudgetsPage = lazy(() => import('./features/budgets/BudgetsPage').then((mo
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage').then((module) => ({ default: module.DashboardPage })))
 const ExpensesPage = lazy(() => import('./features/expenses/ExpensesPage').then((module) => ({ default: module.ExpensesPage })))
 const InventoryPage = lazy(() => import('./features/items/InventoryPage').then((module) => ({ default: module.InventoryPage })))
+const SettingsPage = lazy(() => import('./features/settings/SettingsPage').then((module) => ({ default: module.SettingsPage })))
 
 export function App() {
   const { user, loading } = useAuth()
@@ -35,7 +36,7 @@ export function App() {
   if (loading) {
     return pathname === '/login'
       ? <SignInPageSkeleton />
-      : <AppLoadingSkeleton><DashboardSkeleton /></AppLoadingSkeleton>
+      : <AppLoadingSkeleton><RoutePageSkeleton pathname={pathname} /></AppLoadingSkeleton>
   }
   if (!user) {
     if (pathname !== '/login') return <Navigate to="/login" replace />
@@ -50,6 +51,7 @@ export function App() {
 }
 
 function WorkspaceGate({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
+  const { pathname } = useLocation()
   const { workspaces, selected, loading, error, createWorkspace } = useWorkspace()
   const { error: authError, signOutUser } = useAuth()
   const [showDialog, setShowDialog] = useState(false)
@@ -64,7 +66,7 @@ function WorkspaceGate({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: 
   }
 
   if (loading) return <SectionLoadingSkeleton />
-  if (workspaces.length === 0) {
+  if (workspaces.length === 0 && pathname !== '/settings') {
     return (
       <main className="first-workspace-page">
         <div className="first-workspace-card">
@@ -86,6 +88,20 @@ function WorkspaceGate({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: 
     )
   }
 
+  if (!selected && pathname !== '/settings') return <SectionLoadingSkeleton />
+
+  if (pathname === '/settings') {
+    return <WorkspaceDataProvider workspaceId={selected?.id ?? ''}>
+      <Suspense fallback={<SectionLoadingSkeleton />}>
+        <Routes>
+          <Route element={<WorkspaceLayout dark={dark} onToggleTheme={onToggleTheme} />}>
+            <Route path="/settings" element={<SettingsPage />} />
+          </Route>
+        </Routes>
+      </Suspense>
+    </WorkspaceDataProvider>
+  }
+
   if (!selected) return <SectionLoadingSkeleton />
 
   return <WorkspaceDataProvider key={selected.id} workspaceId={selected.id}>
@@ -98,6 +114,7 @@ function WorkspaceGate({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: 
           <Route path="/expenses" element={<ExpensesPage />} />
           <Route path="/budgets" element={<BudgetsPage />} />
           <Route path="/activity" element={<ActivityPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Routes>

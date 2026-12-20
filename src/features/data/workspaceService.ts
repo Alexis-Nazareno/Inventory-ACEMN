@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   deleteDoc,
   doc,
   getDocs,
@@ -11,7 +12,7 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { db } from '../../config/firebase'
-import type { InventoryItem, MovementType } from '../../types'
+import type { InventoryItem, MovementType, Workspace } from '../../types'
 import { strings } from '../../i18n/strings'
 
 interface ItemInput {
@@ -57,6 +58,20 @@ export async function deleteWorkspace(workspaceId: string) {
   }
 
   await deleteDoc(workspaceRef)
+}
+
+export async function deleteAccountWorkspaceData(uid: string, workspaces: Workspace[]) {
+  const database = requireDb()
+
+  for (const workspace of workspaces) {
+    if (workspace.members[uid] === 'owner') {
+      await deleteWorkspace(workspace.id)
+    } else {
+      await updateDoc(doc(database, `workspaces/${workspace.id}`), {
+        [`members.${uid}`]: deleteField(),
+      })
+    }
+  }
 }
 
 function addActivity(

@@ -15,7 +15,9 @@ import {
   PackageSearch,
   Plus,
   Search,
+  Settings2,
   Sun,
+  X,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { useWorkspace } from '../workspaces/WorkspaceContext'
@@ -46,6 +48,7 @@ export function WorkspaceLayout({ dark, onToggleTheme }: { dark: boolean; onTogg
   const [showWorkspaceDialog, setShowWorkspaceDialog] = useState(false)
   const [showWorkspaceMenu, setShowWorkspaceMenu] = useState(false)
   const [showProfileMenu, setShowProfileMenu] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 821px)').matches)
   const [workspaceToManageId, setWorkspaceToManageId] = useState<string | null>(null)
   const [signOutError, setSignOutError] = useState('')
   const [quickSearch, setQuickSearch] = useState('')
@@ -60,6 +63,17 @@ export function WorkspaceLayout({ dark, onToggleTheme }: { dark: boolean; onTogg
   ]
   const workspaceToManage: Workspace | null = workspaces.find((workspace) => workspace.id === workspaceToManageId) ?? null
   const showAction = role === 'owner' || role === 'editor'
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia('(min-width: 821px)')
+    function syncSidebarForViewport() {
+      setSidebarOpen(desktopQuery.matches)
+    }
+
+    syncSidebarForViewport()
+    desktopQuery.addEventListener('change', syncSidebarForViewport)
+    return () => desktopQuery.removeEventListener('change', syncSidebarForViewport)
+  }, [])
 
   useEffect(() => {
     setQuickSearch(location.pathname === '/inventory' ? searchParams.get('search') ?? '' : '')
@@ -99,6 +113,27 @@ export function WorkspaceLayout({ dark, onToggleTheme }: { dark: boolean; onTogg
     }
   }, [showWorkspaceMenu, showProfileMenu])
 
+  useEffect(() => {
+    if (!sidebarOpen || window.matchMedia('(min-width: 821px)').matches) return
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setSidebarOpen(false)
+    }
+
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [sidebarOpen])
+
+  function closeSidebarAfterNavigation() {
+    if (window.matchMedia('(max-width: 820px)').matches) setSidebarOpen(false)
+  }
+
+  function toggleSidebar() {
+    setShowWorkspaceMenu(false)
+    setShowProfileMenu(false)
+    setSidebarOpen((open) => !open)
+  }
+
   async function handleSignOut() {
     setShowProfileMenu(false)
     try {
@@ -134,17 +169,22 @@ export function WorkspaceLayout({ dark, onToggleTheme }: { dark: boolean; onTogg
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <NavLink className="brand" to="/dashboard">
-          <span className="brand-mark"><img className="brand-animation" src="/stockly-loading.gif" alt="" aria-hidden="true" /></span>
-          <span>{strings.brand}<small>{strings.brandCaption}</small></span>
-        </NavLink>
+      <aside id="primary-sidebar" className={`sidebar ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
+        <div className="sidebar-brand-row">
+          <NavLink className="brand" to="/dashboard" onClick={closeSidebarAfterNavigation}>
+            <span className="brand-mark"><img className="brand-animation" src="/stockly-loading.gif" alt="" aria-hidden="true" /></span>
+            <span>{strings.brand}<small>{strings.brandCaption}</small></span>
+          </NavLink>
+          <Button type="button" variant="unstyled" size="icon" className="mobile-sidebar-close" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)}>
+            <X size={20} />
+          </Button>
+        </div>
         <nav className="side-nav" aria-label="Main navigation">
           {navGroups.map((group) => (
             <div className="nav-group" key={group.label}>
               <span className="sidebar-caption">{group.label}</span>
               {group.items.map(({ to, label, icon: Icon }) => (
-                <NavLink key={to} to={to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                <NavLink key={to} to={to} onClick={closeSidebarAfterNavigation} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
                   <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
                 </NavLink>
               ))}
@@ -161,6 +201,11 @@ export function WorkspaceLayout({ dark, onToggleTheme }: { dark: boolean; onTogg
             {showProfileMenu && (
               <div className="profile-menu" role="menu">
                 <div className="profile-menu-heading">{user?.email ?? strings.workspaceMember}</div>
+                <Button type="button" variant="unstyled" className="profile-menu-action profile-menu-settings" role="menuitem" onClick={() => {
+                  setShowProfileMenu(false)
+                  navigate('/settings')
+                  closeSidebarAfterNavigation()
+                }}><Settings2 size={16} />{strings.settings}</Button>
                 <Button type="button" variant="unstyled" className="profile-menu-action" role="menuitem" onClick={() => void handleSignOut()}><LogOut size={16} />{strings.signOut}</Button>
               </div>
             )}
@@ -177,14 +222,41 @@ export function WorkspaceLayout({ dark, onToggleTheme }: { dark: boolean; onTogg
           </div>
         </div>
       </aside>
+      <Button
+        type="button"
+        variant="unstyled"
+        size="icon"
+        className="sidebar-toggle-button desktop-sidebar-toggle"
+        aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+        aria-expanded={sidebarOpen}
+        aria-controls="primary-sidebar"
+        data-sidebar-open={sidebarOpen}
+        onClick={toggleSidebar}
+      >
+          <img className="sidebar-toggle-image" src="/sidebar-slide-control.png" alt="" aria-hidden="true" draggable={false} />
+      </Button>
       <div className="main-column">
         <header className="topbar">
-          <div className="topbar-context">
-            <div className="topbar-date">
-              <span className="topbar-date-icon"><CalendarDays size={17} /></span>
-              <span className="topbar-date-copy"><strong>{todayDate}</strong><small>{strings.today}</small></span>
+          <div className="topbar-leading" data-sidebar-open={sidebarOpen}>
+            <Button
+              type="button"
+              variant="unstyled"
+              size="icon"
+              className="sidebar-toggle-button mobile-sidebar-toggle"
+              aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+              aria-expanded={sidebarOpen}
+              aria-controls="primary-sidebar"
+              onClick={toggleSidebar}
+            >
+              <img className="sidebar-toggle-image" src="/sidebar-slide-control.png" alt="" aria-hidden="true" draggable={false} />
+            </Button>
+            <div className="topbar-context">
+              <div className="topbar-date">
+                <span className="topbar-date-icon"><CalendarDays size={17} /></span>
+                <span className="topbar-date-copy"><strong>{todayDate}</strong><small>{strings.today}</small></span>
+              </div>
+              <WeatherWidget />
             </div>
-            <WeatherWidget />
           </div>
           <form className="topbar-search" role="search" onSubmit={submitQuickSearch}>
             <Search size={17} aria-hidden="true" />
@@ -278,6 +350,7 @@ export function WorkspaceLayout({ dark, onToggleTheme }: { dark: boolean; onTogg
           </NavLink>
         ))}
       </nav>
+      {sidebarOpen && window.matchMedia('(max-width: 820px)').matches && <button type="button" className="mobile-sidebar-backdrop" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)} />}
       {showWorkspaceDialog && <WorkspaceDialog onClose={() => setShowWorkspaceDialog(false)} onCreate={createWorkspace} />}
       {workspaceToManage && <WorkspaceManagementDialog
         key={workspaceToManage.id}

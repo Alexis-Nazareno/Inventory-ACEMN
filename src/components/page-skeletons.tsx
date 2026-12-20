@@ -15,6 +15,7 @@ function SkeletonPage({ children }: { children: ReactNode }) {
 }
 
 export function RoutePageSkeleton({ pathname, showAction = true }: { pathname: string; showAction?: boolean }) {
+  if (pathname.startsWith('/settings')) return <SettingsSkeleton />
   if (pathname.startsWith('/inventory')) return <InventorySkeleton showAction={showAction} />
   if (pathname.startsWith('/expenses')) return <ExpensesSkeleton showAction={showAction} />
   if (pathname.startsWith('/budgets')) return <BudgetsSkeleton showAction={showAction} />
@@ -61,14 +62,18 @@ export function AppLoadingSkeleton({ children }: { children: ReactNode }) {
           </div>
         </div>
       </aside>
+      <SkeletonBlock className="sk-shell-desktop-menu" />
       <div className="main-column">
         <header className="topbar skeleton-topbar" aria-hidden="true">
-          <div className="topbar-context">
-            <div className="topbar-date">
-              <SkeletonBlock className="sk-shell-date-icon" />
-              <span className="topbar-date-copy"><SkeletonBlock className="sk-shell-date" /><SkeletonBlock className="sk-shell-today" /></span>
+          <div className="topbar-leading skeleton-topbar-leading" data-sidebar-open="true">
+            <span className="sk-shell-mobile-menu"><SkeletonBlock className="sk-shell-mobile-menu-icon" /></span>
+            <div className="topbar-context">
+              <div className="topbar-date">
+                <SkeletonBlock className="sk-shell-date-icon" />
+                <span className="topbar-date-copy"><SkeletonBlock className="sk-shell-date" /><SkeletonBlock className="sk-shell-today" /></span>
+              </div>
+              <div className="skeleton-weather"><SkeletonBlock className="sk-shell-weather-icon" /><span><SkeletonBlock className="sk-shell-temperature" /><SkeletonBlock className="sk-shell-weather-detail" /></span></div>
             </div>
-            <div className="skeleton-weather"><SkeletonBlock className="sk-shell-weather-icon" /><span><SkeletonBlock className="sk-shell-temperature" /><SkeletonBlock className="sk-shell-weather-detail" /></span></div>
           </div>
           <div className="topbar-search skeleton-topbar-search"><SkeletonBlock className="sk-shell-search-icon" /><SkeletonBlock className="sk-shell-search-field" /><SkeletonBlock className="sk-shell-search-shortcut" /></div>
           <div className="topbar-actions">
@@ -303,6 +308,37 @@ export function ActivitySkeleton({ showAction = true }: { showAction?: boolean }
           <div className="activity-summary-list">{Array.from({ length: 3 }, (_, index) => <div className="skeleton-summary-row" key={index}><SkeletonBlock className="sk-summary-row-icon" /><SkeletonBlock className="sk-summary-row-label" /><SkeletonBlock className="sk-summary-row-count" /></div>)}</div>
           <div className="skeleton-latest"><SkeletonBlock className="sk-latest-label" /><SkeletonBlock className="sk-latest-target" /><SkeletonBlock className="sk-latest-detail" /><SkeletonBlock className="sk-latest-time" /></div>
         </aside>
+      </div>
+    </SkeletonPage>
+  )
+}
+
+export function SettingsSkeleton() {
+  return (
+    <SkeletonPage>
+      <PageHeadingSkeleton showAction={false} />
+      <div className="settings-stack skeleton-settings-stack" aria-hidden="true">
+        <section className="panel settings-profile-panel skeleton-settings-profile">
+          <div className="settings-panel-heading">
+            <SkeletonBlock className="sk-settings-heading-icon" />
+            <span><SkeletonBlock className="sk-settings-title" /><SkeletonBlock className="sk-settings-detail" /></span>
+          </div>
+          <div className="settings-profile-form">
+            <SkeletonBlock className="settings-profile-avatar sk-settings-avatar" />
+            <div className="settings-profile-fields">
+              <span className="sk-settings-field"><SkeletonBlock className="sk-settings-label" /><SkeletonBlock className="sk-settings-input" /></span>
+              <span className="sk-settings-field"><SkeletonBlock className="sk-settings-label sk-settings-label-email" /><SkeletonBlock className="sk-settings-input" /></span>
+              <div className="settings-profile-actions"><SkeletonBlock className="sk-settings-save" /></div>
+            </div>
+          </div>
+        </section>
+        <section className="panel settings-danger-panel skeleton-settings-danger">
+          <div className="settings-danger-copy">
+            <SkeletonBlock className="sk-settings-danger-icon" />
+            <div><SkeletonBlock className="sk-settings-danger-title" /><SkeletonBlock className="sk-settings-danger-detail" /><SkeletonBlock className="sk-settings-danger-detail sk-settings-danger-detail-short" /></div>
+          </div>
+          <SkeletonBlock className="sk-settings-danger-button" />
+        </section>
       </div>
     </SkeletonPage>
   )
