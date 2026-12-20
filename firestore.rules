@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(workspaceId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.members[request.auth.uid]
+          in ['owner', 'editor', 'viewer'];
+    }
+
+    function canEdit(workspaceId) {
+      return isMember(workspaceId)
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.members[request.auth.uid]
+          in ['owner', 'editor']
+        && !get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.get('deleting', false);
+    }
+
+    function isOwner(workspaceId) {
+      return isMember(workspaceId)
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.members[request.auth.uid] == 'owner';
+    }
+
+    function isDeleting(workspaceId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.get('deleting', false) == true;
+    }
+
+    function canPurgeWorkspaceData(workspaceId) {
+      return isOwner(workspaceId) && isDeleting(workspaceId);
+    }
+
+    function canDeleteWorkspaceData(workspaceId) {
+      return canEdit(workspaceId) || canPurgeWorkspaceData(workspaceId);
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /workspaces/{workspaceId} {
+      allow get: if isMember(workspaceId);
+      allow list: if signedIn()
+        && resource.data.members[request.auth.uid] in ['owner', 'editor', 'viewer'];
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.members[request.auth.uid] == 'owner'
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && request.resource.data.type in ['home', 'school', 'office', 'business'];
+      allow update: if isOwner(workspaceId)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.members[request.auth.uid] == 'owner'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'type', 'members', 'deleting'])
+        && (!resource.data.get('deleting', false) || request.resource.data.get('deleting', false))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['deleting'])
+          || request.resource.data.get('deleting', false) == true);
+      allow delete: if isOwner(workspaceId) && isDeleting(workspaceId);
+
+      match /items/{itemId} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if canEdit(workspaceId);
+        allow delete: if canDeleteWorkspaceData(workspaceId);
+      }
+
+      match /movements/{movementId} {
+        allow read: if isMember(workspaceId);
+        allow create: if canEdit(workspaceId)
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.type in ['in', 'out', 'adjust']
+          && (request.resource.data.type == 'adjust'
+            ? request.resource.data.qty >= 0
+            : request.resource.data.qty > 0);
+        allow update: if false;
+        allow delete: if canPurgeWorkspaceData(workspaceId);
+      }
+
+      match /activity/{activityId} {
+        allow read: if isMember(workspaceId);
+        allow create: if canEdit(workspaceId)
+          && request.resource.data.by == request.auth.uid;
+        allow update: if false;
+        allow delete: if canPurgeWorkspaceData(workspaceId);
+      }
+
+      match /budgets/{category} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if canEdit(workspaceId);
+        allow delete: if canDeleteWorkspaceData(workspaceId);
+      }
+    }
+  }
+}
